@@ -1,0 +1,102 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navbar from "../components/Navbar.astro";
+import Footer from "../components/Footer.astro";
+import {
+  BUSINESS_EMAIL,
+  BUSINESS_PHONE,
+  BUSINESS_ADDRESS,
+  BUSINESS_HOURS,
+} from "../utils/constants";
+
+const telHref = `tel:${BUSINESS_PHONE.replace(/[^0-9]/g, "")}`;
+const mapsHref = `https://maps.google.com/?q=${encodeURIComponent(BUSINESS_ADDRESS)}`;
+---
+
+<Layout
+  title="Contact"
+  description="Find Hair Story — address, phone, email and opening hours. Book online any time or get in touch."
+>
+  <Navbar />
+
+  <main id="main">
+    <section class="pt-32 pb-12">
+      <div class="max-w-3xl mx-auto px-4 text-center">
+        <p class="text-sm uppercase tracking-[0.2em] text-primary mb-3">
+          Get in touch
+        </p>
+        <h1 class="text-4xl md:text-5xl mb-4">Come say hello</h1>
+        <p class="text-muted-foreground max-w-xl mx-auto">
+          Ready to book? Reserve online any time. For anything else, call, email
+          or drop by — we'd love to hear from you.
+        </p>
+      </div>
+    </section>
+
+    <section class="pb-24">
+      <div class="max-w-5xl mx-auto px-4 grid gap-6 md:grid-cols-2">
+        <div class="glass-panel p-8 space-y-6">
+          <div>
+            <h2 class="text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">
+              Visit
+            </h2>
+            <p class="text-lg">{BUSINESS_ADDRESS}</p>
+            <a
+              href={mapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-primary hover:underline"
+            >
+              Get directions →
+            </a>
+          </div>
+          <div>
+            <h2 class="text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">
+              Call
+            </h2>
+            <a href={telHref} class="text-lg hover:text-primary transition-colors">
+              {BUSINESS_PHONE}
+            </a>
+          </div>
+          <div>
+            <h2 class="text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">
+              Email
+            </h2>
+            <a
+              href={`mailto:${BUSINESS_EMAIL}`}
+              class="text-lg hover:text-primary transition-colors"
+            >
+              {BUSINESS_EMAIL}
+            </a>
+          </div>
+          <a
+            href="/schedule"
+            class="inline-block px-7 py-3 bg-primary text-primary-foreground rounded-full font-medium hover:opacity-90 transition-opacity"
+          >
+            Book an appointment
+          </a>
+        </div>
+
+        <div class="glass-panel p-8">
+          <h2 class="font-display text-2xl mb-4">Opening hours</h2>
+          <ul class="divide-y divide-border">
+            {
+              BUSINESS_HOURS.map((h) => (
+                <li class="flex justify-between py-2.5">
+                  <span class="text-muted-foreground">{h.day}</span>
+                  <span class="font-medium">{h.hours}</span>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="text-sm text-muted-foreground mt-5">
+            Live availability is always shown on the booking page — it's the
+            best place to find an open slot.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</Layout>

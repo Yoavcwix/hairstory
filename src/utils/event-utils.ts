@@ -1,23 +1,15 @@
 /**
- * Event-related utility functions for the application
+ * Event-related utility functions for the booking flow.
  */
 import { dispatchCustomEvent } from "./dom-utils";
-import type { TimeSlot, BookingData } from "./booking-service";
+import type { TimeSlot } from "./booking-service";
 
-/**
- * Event names used throughout the application
- */
 export const EVENT_NAMES = {
   DATE_SELECTED: "dateSelected",
   TIME_SLOT_SELECTED: "timeSlotSelected",
-  SESSION_TYPE_CHANGED: "sessionTypeChanged",
-  BOOKING_COMPLETED: "bookingCompleted",
-  BOOKING_FAILED: "bookingFailed",
+  SELECTION_CHANGED: "selectionChanged",
 };
 
-/**
- * Types for custom events
- */
 export interface DateSelectedEvent {
   date: Date;
 }
@@ -26,112 +18,72 @@ export interface TimeSlotSelectedEvent {
   slot: TimeSlot;
 }
 
-export interface SessionTypeChangedEvent {
-  type: "free" | "premium";
+/** The customer's current service + staff selection. */
+export interface SelectionChangedEvent {
+  serviceId: string | null;
+  serviceName: string | null;
+  staffResourceId: string | null; // null === "any"
 }
 
-export interface BookingCompletedEvent {
-  bookingData: BookingData;
-}
-
-export interface BookingFailedEvent {
-  error: Error | unknown;
-}
-
-/**
- * Dispatch date selection event
- */
 export function dispatchDateSelected(date: Date): void {
   dispatchCustomEvent<DateSelectedEvent>(EVENT_NAMES.DATE_SELECTED, { date });
 }
 
-/**
- * Dispatch time slot selection event
- */
 export function dispatchTimeSlotSelected(slot: TimeSlot): void {
   dispatchCustomEvent<TimeSlotSelectedEvent>(EVENT_NAMES.TIME_SLOT_SELECTED, {
     slot,
   });
 }
 
-/**
- * Dispatch session type change event
- */
-export function dispatchSessionTypeChanged(type: "free" | "premium"): void {
-  dispatchCustomEvent<SessionTypeChangedEvent>(
-    EVENT_NAMES.SESSION_TYPE_CHANGED,
-    { type }
+export function dispatchSelectionChanged(detail: SelectionChangedEvent): void {
+  dispatchCustomEvent<SelectionChangedEvent>(
+    EVENT_NAMES.SELECTION_CHANGED,
+    detail
   );
 }
 
-
-
-/**
- * Register date selection event listener
- */
 export function onDateSelected(callback: (date: Date) => void): () => void {
   const handler = (event: CustomEvent<DateSelectedEvent>) => {
     callback(event.detail.date);
   };
-
-  document.addEventListener(
-    EVENT_NAMES.DATE_SELECTED,
-    handler as EventListener
-  );
-
-  // Return cleanup function
-  return () => {
+  document.addEventListener(EVENT_NAMES.DATE_SELECTED, handler as EventListener);
+  return () =>
     document.removeEventListener(
       EVENT_NAMES.DATE_SELECTED,
       handler as EventListener
     );
-  };
 }
 
-/**
- * Register time slot selection event listener
- */
 export function onTimeSlotSelected(
   callback: (slot: TimeSlot) => void
 ): () => void {
   const handler = (event: CustomEvent<TimeSlotSelectedEvent>) => {
     callback(event.detail.slot);
   };
-
   document.addEventListener(
     EVENT_NAMES.TIME_SLOT_SELECTED,
     handler as EventListener
   );
-
-  // Return cleanup function
-  return () => {
+  return () =>
     document.removeEventListener(
       EVENT_NAMES.TIME_SLOT_SELECTED,
       handler as EventListener
     );
-  };
 }
 
-/**
- * Register session type change event listener
- */
-export function onSessionTypeChanged(
-  callback: (type: "free" | "premium") => void
+export function onSelectionChanged(
+  callback: (detail: SelectionChangedEvent) => void
 ): () => void {
-  const handler = (event: CustomEvent<SessionTypeChangedEvent>) => {
-    callback(event.detail.type);
+  const handler = (event: CustomEvent<SelectionChangedEvent>) => {
+    callback(event.detail);
   };
-
   document.addEventListener(
-    EVENT_NAMES.SESSION_TYPE_CHANGED,
+    EVENT_NAMES.SELECTION_CHANGED,
     handler as EventListener
   );
-
-  // Return cleanup function
-  return () => {
+  return () =>
     document.removeEventListener(
-      EVENT_NAMES.SESSION_TYPE_CHANGED,
+      EVENT_NAMES.SELECTION_CHANGED,
       handler as EventListener
     );
-  };
 }

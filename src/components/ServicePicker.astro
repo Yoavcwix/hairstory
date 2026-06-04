@@ -1,0 +1,178 @@
+---
+import Panel from "./ui/Panel.astro";
+import type { SalonService } from "../utils/constants";
+
+interface Props {
+  services: SalonService[];
+  preselectId?: string | null;
+}
+
+const { services, preselectId = null } = Astro.props;
+---
+
+<Panel>
+  <div class="space-y-7">
+    <div>
+      <h2 class="text-2xl mb-1">Choose a service</h2>
+      <p class="text-sm text-muted-foreground">
+        Pick what you'd like, then choose your stylist and a time.
+      </p>
+    </div>
+
+    <div
+      id="service-options"
+      role="radiogroup"
+      aria-label="Services"
+      class="grid gap-3 sm:grid-cols-2"
+    >
+      {
+        services.map((s) => (
+          <button
+            type="button"
+            role="radio"
+            aria-checked="false"
+            class="service-card text-left p-4 rounded-xl border border-border bg-card hover:border-primary/60 transition-colors cursor-pointer"
+            data-service-id={s.id}
+            data-service-name={s.name}
+          >
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="font-display text-lg leading-snug">{s.name}</span>
+              <span class="text-sm font-semibold text-primary whitespace-nowrap">
+                {s.priceText}
+              </span>
+            </div>
+            <p class="text-sm text-muted-foreground mt-1">{s.tagLine}</p>
+            <p class="text-xs text-muted-foreground mt-2">{s.durationText}</p>
+          </button>
+        ))
+      }
+    </div>
+
+    <div>
+      <h3 class="text-base font-medium mb-2">Choose your stylist</h3>
+      <div
+        id="staff-options"
+        role="radiogroup"
+        aria-label="Stylist"
+        class="flex flex-wrap gap-2"
+      >
+        <p class="text-sm text-muted-foreground">Select a service first.</p>
+      </div>
+    </div>
+  </div>
+</Panel>
+
+<script type="application/json" id="services-json" set:html={JSON.stringify(services)}
+></script>
+<script type="application/json" id="preselect-json" set:html={JSON.stringify(preselectId)}
+></script>
+
+<script>
+  import { STAFF } from "../utils/constants";
+  import { dispatchSelectionChanged } from "../utils/event-utils";
+
+  interface ClientService {
+    id: string;
+    name: string;
+    staffIds: string[];
+  }
+
+  const services: ClientService[] = JSON.parse(
+    document.getElementById("services-json")?.textContent || "[]"
+  );
+  const preselectId: string | null = JSON.parse(
+    document.getElementById("preselect-json")?.textContent || "null"
+  );
+
+  const serviceOptions = document.getElementById("service-options");
+  const staffOptions = document.getElementById("staff-options");
+
+  const ACTIVE = ["border-primary", "bg-primary/5", "ring-1", "ring-primary"];
+
+  let selectedServiceId: string | null = null;
+  let selectedServiceName: string | null = null;
+  let selectedStaff: string | null = null; // null = "any"
+
+  function emit() {
+    dispatchSelectionChanged({
+      serviceId: selectedServiceId,
+      serviceName: selectedServiceName,
+      staffResourceId: selectedStaff,
+    });
+  }
+
+  function setStaffActive(btn: HTMLButtonElement) {
+    staffOptions
+      ?.querySelectorAll<HTMLButtonElement>("button")
+      .forEach((b) => {
+        b.classList.remove(...ACTIVE);
+        b.setAttribute("aria-checked", "false");
+      });
+    btn.classList.add(...ACTIVE);
+    btn.setAttribute("aria-checked", "true");
+  }
+
+  function renderStaff(service: ClientService) {
+    if (!staffOptions) return;
+    staffOptions.innerHTML = "";
+    selectedStaff = null;
+
+    const make = (id: string | null, label: string) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", "false");
+      b.className =
+        "px-4 py-2 rounded-full border border-border bg-card text-sm hover:border-primary/60 transition-colors cursor-pointer";
+      b.textContent = label;
+      if (id) b.dataset.staffId = id;
+      b.addEventListener("click", () => {
+        selectedStaff = id;
+        setStaffActive(b);
+        emit();
+      });
+      return b;
+    };
+
+    const anyBtn = make(null, "Any stylist");
+    staffOptions.appendChild(anyBtn);
+    for (const id of service.staffIds) {
+      const name = STAFF[id];
+      if (name) staffOptions.appendChild(make(id, name));
+    }
+    // Default to "Any stylist"
+    setStaffActive(anyBtn);
+  }
+
+  function selectService(btn: HTMLButtonElement) {
+    serviceOptions
+      ?.querySelectorAll<HTMLButtonElement>(".service-card")
+      .forEach((b) => {
+        b.classList.remove(...ACTIVE);
+        b.setAttribute("aria-checked", "false");
+      });
+    btn.classList.add(...ACTIVE);
+    btn.setAttribute("aria-checked", "true");
+
+    selectedServiceId = btn.dataset.serviceId || null;
+    selectedServiceName = btn.dataset.serviceName || null;
+
+    const svc = services.find((s) => s.id === selectedServiceId);
+    if (svc) renderStaff(svc);
+    emit();
+  }
+
+  serviceOptions
+    ?.querySelectorAll<HTMLButtonElement>(".service-card")
+    .forEach((btn) => {
+      btn.addEventListener("click", () => selectService(btn));
+    });
+
+  // Preselect a service from the URL (?service=<id>) or default to the first one.
+  const cards = Array.from(
+    serviceOptions?.querySelectorAll<HTMLButtonElement>(".service-card") || []
+  );
+  const initial =
+    cards.find((c) => c.dataset.serviceId === preselectId) || cards[0];
+  if (initial) selectService(initial);
+</script>

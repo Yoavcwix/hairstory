@@ -1,0 +1,89 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navbar from "../components/Navbar.astro";
+import Footer from "../components/Footer.astro";
+import { getSalonServices } from "../utils/booking-service";
+import { STAFF } from "../utils/constants";
+
+const services = await getSalonServices();
+
+function stylistNames(ids: string[]): string {
+  const names = ids.map((id) => STAFF[id]).filter(Boolean);
+  return names.length ? names.join(", ") : "Our team";
+}
+---
+
+<Layout
+  title="Services"
+  description="Explore Hair Story's services — women's and men's cuts, colour and highlights, blow-dries, and keratin & conditioning treatments — with prices and durations."
+>
+  <Navbar />
+
+  <main id="main">
+    <section class="pt-32 pb-12">
+      <div class="max-w-5xl mx-auto px-4 text-center">
+        <p class="text-sm uppercase tracking-[0.2em] text-primary mb-3">
+          Our services
+        </p>
+        <h1 class="text-4xl md:text-5xl mb-4">The menu</h1>
+        <p class="text-muted-foreground max-w-2xl mx-auto">
+          Honest pricing and unhurried appointments. Tap any service to book it
+          with the stylist and time that suit you.
+        </p>
+      </div>
+    </section>
+
+    <section class="pb-24">
+      <div class="max-w-4xl mx-auto px-4">
+        {
+          services.length === 0 ? (
+            <p class="text-center text-muted-foreground">
+              Services are being set up — check back soon.
+            </p>
+          ) : (
+            <ul class="space-y-4">
+              {services.map((s) => (
+                <li class="group rounded-2xl border border-border bg-card p-6 md:p-7 hover:shadow-[var(--shadow-soft)] transition-shadow">
+                  <div class="flex flex-col md:flex-row md:items-start gap-4 md:gap-8">
+                    <div class="flex-1">
+                      <div class="flex items-baseline justify-between gap-4">
+                        <h2 class="font-display text-2xl">{s.name}</h2>
+                        <span class="font-semibold text-primary text-lg whitespace-nowrap">
+                          {s.priceText}
+                        </span>
+                      </div>
+                      <p class="text-muted-foreground mt-2">{s.description}</p>
+                      <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+                        <span>{s.durationText}</span>
+                        <span>With {stylistNames(s.staffIds)}</span>
+                      </div>
+                    </div>
+                    <div class="md:pt-1">
+                      <a
+                        href={`/schedule?service=${s.id}`}
+                        class="inline-block px-6 py-2.5 bg-primary text-primary-foreground rounded-full text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap"
+                      >
+                        Book this
+                      </a>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+
+        <div class="mt-12 text-center">
+          <a
+            href="/schedule"
+            class="inline-block px-8 py-3.5 border border-border rounded-full font-medium hover:border-primary/60 hover:text-primary transition-colors"
+          >
+            Start booking
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</Layout>

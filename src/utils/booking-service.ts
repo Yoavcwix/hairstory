@@ -1,36 +1,13 @@
-import { services, availabilityCalendar, bookings } from "@wix/bookings";
-import { checkout } from "@wix/ecom";
+import { services, availabilityCalendar } from "@wix/bookings";
 import { redirects } from "@wix/redirects";
-import { BOOKINGS_APP_ID, TIME_FORMAT } from "./constants";
-import { formatDisplayDate } from "./date-utils";
-
-export interface BookingData {
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  notes?: string;
-  date?: string;
-  time?: string;
-  displayDate?: string;
-  displayTime?: string;
-}
+import { TIME_FORMAT, type SalonService } from "./constants";
 
 export interface TimeSlot {
   time: string;
   display: string;
   available: boolean;
+  staffName?: string;
   entity: any;
-}
-
-interface WixService {
-  _id: string;
-  name: string;
-  [key: string]: any;
-}
-
-interface WixBookingResponse {
-  [key: string]: any;
 }
 
 interface WixRedirectResponse {
@@ -41,155 +18,132 @@ interface WixRedirectResponse {
   [key: string]: any;
 }
 
-export async function getServices(): Promise<WixService[]> {
+function formatMoney(value?: string | null, currency?: string | null): string {
+  if (value == null || currency == null) return "";
+  try {
+    const n = Number(value);
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    }).format(n);
+  } catch {
+    return `${value} ${currency}`;
+  }
+}
+
+function normalizeService(s: any): SalonService {
+  const minutes = s.schedule?.availabilityConstraints?.sessionDurations?.[0] ?? null;
+  const price = s.payment?.fixed?.price;
+  const rateType = s.payment?.rateType;
+  return {
+    id: s._id || s.id,
+    name: s.name,
+    tagLine: s.tagLine || "",
+    description: s.description || "",
+    duration: minutes,
+    durationText: minutes ? `${minutes} min` : "",
+    priceText:
+      rateType === "NO_FEE"
+        ? "Free"
+        : formatMoney(price?.value, price?.currency),
+    staffIds: s.staffMemberIds || [],
+  };
+}
+
+/** Fetch all bookable services, normalized for the UI. Safe to call server-side. */
+export async function getSalonServices(): Promise<SalonService[]> {
   try {
     const { items } = await services.queryServices().find();
-    return items as WixService[];
+    return (items as any[]).map(normalizeService).filter((s) => s.id && s.name);
   } catch (error) {
     console.error("Error fetching services:", error);
-    throw error;
+    return [];
   }
 }
 
-export async function getServiceByType(
-  type: "free" | "premium"
-): Promise<WixService | undefined> {
-  try {
-    const services = await getServices();
-
-    return type === "free"
-      ? services.find((s) => s.payment.rateType === "NO_FEE")
-      : services.find((s) => s.payment.rateType === "FIXED");
-  } catch (error) {
-    console.error(`Error finding ${type} service:`, error);
-    throw error;
-  }
-}
-
+/**
+ * Available time slots for a service on a given day, optionally narrowed to a
+ * specific staff member (by resourceId). When no staff is given ("any"), slots
+ * are de-duplicated by start time.
+ */
 export async function getAvailableSlots(
   date: Date,
-  serviceType: "free" | "premium"
+  serviceId: string,
+  staffResourceId?: string | null
 ): Promise<TimeSlot[]> {
   try {
-    const service = await getServiceByType(serviceType);
+    if (!serviceId) return [];
 
-    if (!service) {
-      throw new Error(`No ${serviceType} service found`);
-    }
-
-    const tomorrow = new Date(date);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dayStart = new Date(date);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setDate(dayEnd.getDate() + 1);
 
     const availability = await availabilityCalendar.queryAvailability(
       {
         filter: {
-          serviceId: [service._id],
-          startDate: date.toISOString(),
-          endDate: tomorrow.toISOString(),
+          serviceId: [serviceId],
+          startDate: dayStart.toISOString(),
+          endDate: dayEnd.toISOString(),
         },
       },
       { timezone: "UTC" }
     );
 
-    return availability.availabilityEntries.map((item) => ({
-      time: item.slot?.startDate!,
-      display: Intl.DateTimeFormat("en-US", TIME_FORMAT).format(
-        new Date(item.slot?.startDate!)
-      ),
-      available: item.bookable!,
-      entity: item,
-    }));
+    let entries = availability.availabilityEntries || [];
+    if (staffResourceId) {
+      entries = entries.filter(
+        (e) => e.slot?.resource?.id === staffResourceId
+      );
+    }
+
+    const seen = new Set<string>();
+    const out: TimeSlot[] = [];
+    for (const item of entries) {
+      const start = item.slot?.startDate;
+      if (!start) continue;
+      // For "any" staff, collapse duplicate times across staff.
+      if (!staffResourceId) {
+        if (seen.has(start)) continue;
+        seen.add(start);
+      }
+      out.push({
+        time: start,
+        display: Intl.DateTimeFormat("en-US", TIME_FORMAT).format(
+          new Date(start)
+        ),
+        available: !!item.bookable,
+        staffName: item.slot?.resource?.name,
+        entity: item,
+      });
+    }
+    out.sort((a, b) => a.time.localeCompare(b.time));
+    return out;
   } catch (error) {
     console.error("Error fetching available slots:", error);
     return [];
   }
 }
 
-export async function createBooking(
-  bookingData: BookingData,
-  selectedSlot: TimeSlot,
-  selectedDate: Date
-): Promise<WixBookingResponse> {
-  try {
-    const [firstName, ...lastNameParts] = bookingData.name.split(" ");
-    const lastName = lastNameParts.join(" ");
-
-    const booking = await bookings.createBooking({
-      bookedEntity: selectedSlot.entity,
-      totalParticipants: 1,
-      contactDetails: {
-        firstName,
-        lastName,
-        fullAddress: {
-          addressLine: bookingData.address,
-        },
-        email: bookingData.email,
-        phone: bookingData.phone,
-      },
-    });
-
-    const createdCheckout = await checkout.createCheckout({
-      lineItems: [
-        {
-          quantity: 1,
-          catalogReference: {
-            appId: BOOKINGS_APP_ID,
-            catalogItemId: booking.booking!._id!,
-          },
-        },
-      ],
-      channelType: checkout.ChannelType.WEB,
-      checkoutInfo: {
-        billingInfo: {
-          contactDetails: {
-            firstName: firstName,
-            lastName: lastName,
-            phone: bookingData.phone,
-          },
-        },
-        buyerInfo: {
-          email: bookingData.email,
-        },
-      },
-    });
-
-    await checkout.createOrder(createdCheckout._id!);
-
-    // Prepare data for confirmation page
-    const confirmationData = {
-      ...bookingData,
-      date: selectedDate.toISOString().split("T")[0], // yyyy-MM-dd format
-      time: selectedSlot.time,
-      displayDate: formatDisplayDate(selectedDate),
-      displayTime: selectedSlot.display,
-    };
-
-    // Save to session storage
-    sessionStorage.setItem("bookingData", JSON.stringify(confirmationData));
-
-    return booking;
-  } catch (error) {
-    console.error("Error creating booking:", error);
-    throw error;
-  }
-}
-
+/**
+ * Hand off to Wix's native Bookings checkout (hosted) so the customer enters
+ * their details and completes payment through Wix's own secure flow.
+ */
 export async function createRedirectSession(
   slot: any,
   returnUrl: string
 ): Promise<string | undefined> {
   try {
-    const redirect: WixRedirectResponse = await redirects.createRedirectSession(
-      {
-        bookingsCheckout: {
-          slotAvailability: slot,
-          timezone: "UTC",
-        },
-        callbacks: {
-          postFlowUrl: returnUrl,
-        },
-      }
-    );
+    const redirect: WixRedirectResponse = await redirects.createRedirectSession({
+      bookingsCheckout: {
+        slotAvailability: slot,
+        timezone: "UTC",
+      },
+      callbacks: {
+        postFlowUrl: returnUrl,
+      },
+    });
 
     return redirect.redirectSession?.fullUrl;
   } catch (error) {

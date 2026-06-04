@@ -1,17 +1,43 @@
 ---
 import "../styles/global.css";
+import { BUSINESS_NAME, BUSINESS_TAGLINE } from "../utils/constants";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = "Hair Story is a modern hair salon offering cuts, colour, blow-dries and treatments. Book your appointment online.",
+} = Astro.props;
+
+const fullTitle = title ? `${title} · ${BUSINESS_NAME}` : `${BUSINESS_NAME} — ${BUSINESS_TAGLINE}`;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%239C5238'/%3E%3Ctext x='16' y='22' font-family='Georgia,serif' font-size='18' fill='%23FBF7F1' text-anchor='middle'%3EH%3C/text%3E%3C/svg%3E"
+    />
     <meta name="generator" content={Astro.generator} />
-    <title>Appointment Scheduler</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <title>{fullTitle}</title>
   </head>
   <body>
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-lg"
+    >
+      Skip to content
+    </a>
     <slot />
   </body>
 </html>
